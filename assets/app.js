@@ -701,7 +701,12 @@
         groupIds.add(group.id);
         const name = group.name.trim();
         const special = Object.hasOwn(SPECIAL_GROUPS, group.special) && typeof group.terms === "string"
-          ? { special: group.special, terms: group.terms } : {};
+          ? {
+              special: group.special,
+              terms: group.filterVersion === SPECIAL_FILTER_VERSION ? group.terms : updatedSpecialTerms(group.special, group.terms),
+              filterVersion: SPECIAL_FILTER_VERSION
+            }
+          : {};
         return { id: group.id, name, short: groupShortName(name), ...special };
       });
       const lines = source.queries.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
@@ -1398,11 +1403,141 @@
     const VIRTUAL_ROW_HEIGHT = 24;
     const VIRTUAL_OVERSCAN = 20;
     let lastRenderedClickable = null;
+    const SPECIAL_FILTER_VERSION = 2;
     const SPECIAL_GROUPS = {
       geo: { name: "Гео" },
-      conversion: { name: "Конверсионные", terms: "записаться\nзапись\nзаявка\nзаказать\nзаказ\nзабронировать\nкупить" },
-      money: { name: "Денежные", terms: "цена\nстоимость\nстоит\nсколько стоит\nпрайс\nтариф\nрасценка" }
+      conversion: {
+        name: "Конверсионные",
+        families: {
+          "записаться": "записываться|запишите меня|предварительная запись|онлайн-запись|запись на приём|запись на прием|запись на консультацию|запись к психологу|запись к психотерапевту",
+          "заявка": "подать заявку|оставить заявку|отправить заявку|подать заявление",
+          "заказать": "заказывать|оформить заказ|сделать заказ|индивидуальный заказ|на заказ|предзаказ|предзаказать|доступный для заказа",
+          "забронировать": "бронировать|забронируйте|бронирование|бронь места|доступный для бронирования",
+          "купить": "покупать|покупка|покупать онлайн|купленный товар",
+          "записаться на прием": "на приём к психологу|на прием к психологу"
+        },
+        replace: { "запись": "запись на приём|запись на прием|запись на консультацию|онлайн-запись|предварительная запись" },
+        legacyTerms: "записаться\nзапись\nзаявка\nзаказать\nзаказ\nзабронировать\nкупить",
+        terms: "записаться\nзаявка\nзаказать\nзаказ\nзабронировать\nкупить\nрегистрация на приём\nрегистрация на прием\nзарегистрироваться на консультацию\nзаписаться на прием"
+      },
+      money: {
+        name: "Денежные",
+        families: {
+          "цена": "цены|ценовой|ценник|по какой цене|ценообразование",
+          "стоимость": "себестоимость|рассчитать стоимость|узнать стоимость|по стоимости",
+          "сколько стоит": "сколько стоят|сколько стоил|сколько стоила|сколько стоило|сколько стоили|сколько будет стоить|сколько будут стоить|сколько денег|за сколько|почём|почем",
+          "прайс": "прайс-лист|прайслист|прейскурант",
+          "тариф": "тарифный|тарификация|тарифицировать",
+          "расценка": "расценки",
+          "платный": "бесплатный|бесплатно|платно|бесплатность|за плату|платёж|платеж|доплата|платить|заплатить|оплата|оплатить|оплачивать|предоплата|в рассрочку|рассрочка",
+          "недорогой": "недорого|дешёвый|дешевый|дёшево|дешево|дешевле|дороже|слишком дорого|очень дорого",
+          "скидка": "скидочный|со скидкой|снизить цену|уценка|уценённый|уцененный",
+          "рубль": "руб|копейка"
+        },
+        replace: { "стоит": "сколько стоит|сколько стоят|будет стоить|стоит денег|стоит рублей" },
+        legacyTerms: "цена\nстоимость\nстоит\nсколько стоит\nпрайс\nтариф\nрасценка",
+        terms: "цена\nстоимость\nсколько стоит\nпрайс\nтариф\nрасценка\nплатный\nнедорогой\nскидка\nрубль"
+      }
     };
+
+    // Standalone labels that collide with ordinary words, personal names or generic region headings.
+    const DOUBTFUL_GEO_TERMS = new Set((
+      "асбест артём артем арсеньев апатиты александров балашов борисов белоярский вена видное владимир волжский вознесенье " +
+      "гагарин гай глазов глубокое горки грозный губкин гурия дзержинский дмитров доха елец ефремов жуковский златоуст " +
+      "иваново катар клин ковров кобрин королёв королев кричев кропоткин крупки кубинка курган курчатов лесной лида луга " +
+      "маркс манила мосты муром мышкин мыски находка октябрьский орёл орел панама пионерский покров полевской претория " +
+      "пушкин радужный раменское реутов рогачёв рогачев рудный саки салават свободный семей серов сланцы строитель судак " +
+      "тутаев феодосия центр чайковский чехов шахты щербинка энгельс юг север восток запад южный северный центральный " +
+      "великий великие нижний нижняя верхний верхняя нижнее верхнее новый новая новое старый старая старое"
+    ).split(" "));
+
+    const GEO_ALIASES = {
+      "россия": "российский|россиянин|россиянка|рф",
+      "москва": "московский|москвич|москвичка",
+      "санкт петербург": "петербург|петербургский|санкт-петербургский|петербуржец|петербурженка",
+      "московская область": "подмосковье|подмосковный",
+      "нижний новгород": "нижегородский|нижегородец|нижегородка",
+      "великий новгород": "новгородский|новгородец|великом новгороде|великого новгорода|великому новгороду|великим новгородом",
+      "благовещенск": "благовещенец|благовещенка",
+      "екатеринбург": "екатеринбургский|екатеринбуржец",
+      "оренбург": "оренбургский",
+      "краснодар": "краснодарский|краснодарец",
+      "пермь": "пермский|пермяк|пермячка",
+      "уфа": "уфимский|уфимец",
+      "казань": "казанский|казанец",
+      "самара": "самарский|самарец",
+      "тюмень": "тюменский|тюменец",
+      "мурманск": "мурманчанин|мурманчанка",
+      "хабаровск": "хабаровчанин|хабаровчанка",
+      "владивосток": "владивостокский",
+      "севастополь": "севастопольский",
+      "симферополь": "симферопольский",
+      "ставрополь": "ставропольский",
+      "воронеж": "воронежский|воронежец",
+      "архангельск": "архангелогородец",
+      "тверь": "тверской|тверичанин",
+      "тула": "тульский|туляк",
+      "рязань": "рязанский|рязанец",
+      "ростов на дону": "ростовский|ростовчанин",
+      "волгоград": "волгоградский|волгоградец",
+      "белгород": "белгородский|белгородец",
+      "вологда": "вологодский",
+      "ивановская область": "ивановский",
+      "ярославль": "ярославский|ярославец",
+      "кострома": "костромской",
+      "тамбов": "тамбовский",
+      "калуга": "калужский",
+      "пенза": "пензенский",
+      "махачкала": "махачкалинский",
+      "астрахань": "астраханский",
+      "саратов": "саратовский",
+      "чебоксары": "чебоксарский",
+      "йошкар ола": "йошкар-олинский",
+      "чита": "читинский",
+      "улан удэ": "улан-удэнский",
+      "туапсе": "туапсинский",
+      "сочи": "сочинский|сочинец",
+      "анапа": "анапский|анапчанин",
+      "сургут": "сургутский",
+      "барнаул": "барнаульский",
+      "екб": "екатеринбургский",
+      "питер": "петербургский",
+      "спб": "петербургский|санкт-петербургский",
+      "мск": "московский",
+      "беларусь": "белорусский|белорус|белоруска",
+      "казахстан": "казахстанский|казахстанец",
+      "армения": "армянский|армянин|армянка",
+      "грузия": "грузинский|грузин|грузинка",
+      "узбекистан": "узбекистанский|узбекский",
+      "германия": "немецкий|немец|немка",
+      "франция": "французский|француз|француженка",
+      "турция": "турецкий|турок|турчанка",
+      "китай": "китайский|китаец|китаянка"
+    };
+
+    function updatedSpecialTerms(type, source) {
+      const preset = SPECIAL_GROUPS[type];
+      const result = new Set();
+      const add = terms => terms.split("|").filter(Boolean).forEach(term => result.add(term));
+      const lines = source === preset.legacyTerms ? preset.terms : source;
+      for (const line of lines.split(/\r?\n/u)) {
+        const term = getWords(line).join(" ");
+        if (!term) continue;
+        if (type === "geo") {
+          if (DOUBTFUL_GEO_TERMS.has(term)) continue;
+          result.add(line.trim());
+          add(GEO_ALIASES[term] || "");
+          if (/^[а-яё]+[сц]к$/u.test(term)) result.add(term + "ий");
+        } else {
+          const replacement = Object.hasOwn(preset.replace, term) ? preset.replace[term] : "";
+          if (replacement) add(replacement);
+          else result.add(line.trim());
+          if (Object.hasOwn(preset.families, term)) add(preset.families[term]);
+        }
+      }
+      return [...result].join("\n");
+    }
+
     const manualGroups = () => groups.filter(group => !group.special);
     let automaticAssignments = new Map();
     let indexedSpecialGroups;
@@ -1410,6 +1545,11 @@
     let indexedMorphAvailable;
     let specialIndexes = [];
     const queryWordsCache = new WeakMap();
+
+    function geoFilterKey(word) {
+      const adjective = word.match(/^([а-яё]+[сц]к)(?:ий|ая|ое|ие|ого|ому|им|ом|ой|ую|их|ими|ою)$/u);
+      return adjective ? `geo-adjective:${adjective[1]}` : morphKey(word);
+    }
 
     function specialGroupIndexes() {
       if (indexedSpecialGroups === groups && indexedMorphSize === morphCache.size && indexedMorphAvailable === morphAvailable) return specialIndexes;
@@ -1419,8 +1559,9 @@
         if (!group) continue;
         const terms = group.terms.split(/\r?\n/u).map(getWords).filter(words => words.length);
         queueMorphology(terms.flat());
-        const phrases = new Set(terms.map(words => words.map(morphKey).join("\u0000")));
-        indexes.push({ id: group.id, phrases, lengths: [...new Set(terms.map(words => words.length))] });
+        const keyFor = type === "geo" ? geoFilterKey : morphKey;
+        const phrases = new Set(terms.map(words => words.map(keyFor).join("\u0000")));
+        indexes.push({ id: group.id, type, phrases, lengths: [...new Set(terms.map(words => words.length))] });
       }
       indexedSpecialGroups = groups;
       indexedMorphSize = morphCache.size;
@@ -1444,13 +1585,18 @@
       automaticAssignments = new Map();
       if (!indexes.length) return;
       for (const row of rows) {
-        const keys = wordsForQuery(row).map(morphKey);
-        const match = indexes.find(({ phrases, lengths }) => lengths.some(length => {
-          for (let start = 0; start + length <= keys.length; start += 1) {
-            if (phrases.has(keys.slice(start, start + length).join("\u0000"))) return true;
-          }
-          return false;
-        }));
+        const words = wordsForQuery(row);
+        let geoKeys;
+        let otherKeys;
+        const match = indexes.find(({ type, phrases, lengths }) => {
+          const keys = type === "geo" ? (geoKeys ??= words.map(geoFilterKey)) : (otherKeys ??= words.map(morphKey));
+          return lengths.some(length => {
+            for (let start = 0; start + length <= keys.length; start += 1) {
+              if (phrases.has(keys.slice(start, start + length).join("\u0000"))) return true;
+            }
+            return false;
+          });
+        });
         if (match) automaticAssignments.set(row.id, match.id);
       }
     }
@@ -1493,10 +1639,10 @@
         const previous = groups;
         button.disabled = true;
         try {
-          const terms = preset.terms ?? await defaultGeoTerms();
+          const terms = updatedSpecialTerms(special, preset.terms ?? await defaultGeoTerms());
           if (groups !== previous || groups.some(group => group.special === special)) return;
           performHistoryAction(() => {
-            groups = [...groups, { id: `special-${crypto.randomUUID()}`, name: preset.name, short: groupShortName(preset.name), special, terms }];
+            groups = [...groups, { id: `special-${crypto.randomUUID()}`, name: preset.name, short: groupShortName(preset.name), special, terms, filterVersion: SPECIAL_FILTER_VERSION }];
             recalculate();
           });
         } catch (error) {
