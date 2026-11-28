@@ -2,31 +2,64 @@
   "use strict";
   const queryText = typeof module === "object" && module.exports ? require("./query-text.js") : window.KeySortQueryText;
 
-  function queryWords(text) {
-    return text.split(/\r?\n/u).flatMap(line => {
+  function queryLines(text) {
+    return text.split(/\r?\n/u).map(line => {
       if (/^запрос\s*[,;\t]\s*частотность\s*$/iu.test(line.trim())) return [];
       return queryText.words(queryText.splitFrequency(line).phrase, true);
     });
   }
 
-  function collect(target, irrelevant, analyses) {
+  function queryWords(text) {
+    return queryLines(text).flat();
+  }
+
+  const compoundPrepositions = new Set([
+    "в адрес", "в виде", "в зависимости от", "в качестве", "в направлении", "в нарушение", "в отношении",
+    "в отличие от", "в пользу", "в преддверии", "в продолжение", "в противовес", "в противоположность",
+    "в рамках", "в расчёте на", "в расчете на", "в связи с", "в силу", "в случае", "в соответствии с",
+    "в сравнении с", "в течение", "в целях", "во время", "во избежание", "во имя", "во исполнение", "во славу",
+    "вплоть до", "за вычетом", "за исключением", "за недостаточностью", "за неимением", "за отсутствием",
+    "за пределами", "за счёт", "за счет", "исходя из", "на основании", "на случай",
+    "наравне с", "наряду с", "начиная с", "невзирая на", "независимо от", "несмотря на", "по адресу", "по истечении",
+    "по мере", "по меркам", "по направлению к", "по отношению к", "по поводу", "по праву", "по причине", "по случаю",
+    "по сравнению с", "по условиям", "под видом", "под предлогом", "при наличии", "при условии", "рядом с",
+    "с поправкой на", "с учётом", "с учетом", "смотря по", "согласно с", "совместно с", "судя по"
+  ]);
+
+  function compoundPrepositionIndices(lines) {
+    const indices = new Set();
+    let offset = 0;
+    for (const line of lines) {
+      for (let index = 0; index < line.length; index++) {
+        for (let size = 2; size <= 3; size++) {
+          if (index + size > line.length || !compoundPrepositions.has(line.slice(index, index + size).join(" "))) continue;
+          for (let part = index; part < index + size; part++) indices.add(offset + part);
+        }
+      }
+      offset += line.length;
+    }
+    return indices;
+  }
+
+  function collect(target, irrelevant, analyses, compoundIndices = new Set()) {
     const lemma = word => analyses.get(word)?.lemma || word;
     const excluded = new Set(target.map(lemma));
     const counts = new Map();
-    for (const word of irrelevant) {
+    for (const [index, word] of irrelevant.entries()) {
       const id = lemma(word);
       if (excluded.has(id)) continue;
-      if (!counts.has(id)) counts.set(id, { lemma: id, count: 0, preposition: false, adverbOrPronoun: false });
+      if (!counts.has(id)) counts.set(id, { lemma: id, count: 0, countWithoutPrepositions: 0, adverbOrPronoun: false });
       const row = counts.get(id);
       const pos = analyses.get(word)?.pos;
       row.count += 1;
-      row.preposition ||= pos === "PREP";
+      if (!compoundIndices.has(index) && pos !== "PREP" && !queryText.isPreposition(word) && !queryText.isPreposition(id)) {
+        row.countWithoutPrepositions += 1;
+      }
       row.adverbOrPronoun ||= pos === "ADVB" || pos === "NPRO";
     }
     return [...counts.values()].sort((a, b) => b.count - a.count || a.lemma.localeCompare(b.lemma, "ru"));
   }
 
-  const prepositions = new Set("без в во для до за из из-за из-под к ко кроме между на над о об обо около от перед по под при про ради с со сквозь среди у через".split(" "));
   const adverbsAndPronouns = new Set([
     "как где куда откуда когда почему зачем какой который чей кто что",
     "я мы ты вы он она оно они мой наш твой ваш свой себя его её ее их",
@@ -34,10 +67,14 @@
     "так там тут уже"
   ].join(" ").split(" "));
   function visibleRows(rows, options) {
-    return rows.filter(row =>
-      (!options.withoutPrepositions || !(row.preposition || prepositions.has(row.lemma))) &&
+    const visible = options.withoutPrepositions
+      ? rows.map(row => ({ ...row, count: row.countWithoutPrepositions }))
+      : rows;
+    const filtered = visible.filter(row => row.count > 0 &&
       (!options.withoutAdverbsAndPronouns || !(row.adverbOrPronoun || adverbsAndPronouns.has(row.lemma))) &&
       (!options.repeatedOnly || row.count >= 2));
+    if (options.withoutPrepositions) filtered.sort((a, b) => b.count - a.count || a.lemma.localeCompare(b.lemma, "ru"));
+    return filtered;
   }
 
   function copyText(rows, withFrequency) {
@@ -45,7 +82,7 @@
   }
 
   if (typeof module === "object" && module.exports) {
-    module.exports = { queryWords, collect, visibleRows, copyText };
+    module.exports = { queryWords, queryLines, compoundPrepositionIndices, collect, visibleRows, copyText };
     return;
   }
 
@@ -86,7 +123,8 @@
 
   async function calculate(signal) {
     const target = queryWords(queries.value);
-    const irrelevant = queryWords(minuses.value);
+    const irrelevantLines = queryLines(minuses.value);
+    const irrelevant = irrelevantLines.flat();
     if (!target.length || !irrelevant.length) return;
     api.setStatus(status, "Проверка словоформ…");
     const tokens = new Set([...target, ...irrelevant]);
@@ -103,7 +141,7 @@
         for (const [word, analysis] of Object.entries((await response.json()).analyses)) analyses.set(word, analysis);
       }
       if (signal.aborted) return;
-      result = collect(target, irrelevant, analyses);
+      result = collect(target, irrelevant, analyses, compoundPrepositionIndices(irrelevantLines));
       render();
       api.setStatus(status, result.length ? "" : "Подходящих минус-слов нет.");
     } catch (error) {

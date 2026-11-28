@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const prepositions = new Set("без в во для до за из из-за из-под к ко кроме между на над о об обо около от перед по под при про ради с со сквозь среди у через".split(" "));
+  const { isPreposition } = window.KeySortQueryText;
   const input = document.getElementById("formatInput");
   const output = document.getElementById("formatOutput");
   const api = window.KeySortServices;
@@ -13,7 +13,7 @@
   document.getElementById("formatRemovePlus").addEventListener("change", event => { if (event.target.checked) document.getElementById("formatAddPlus").checked = false; });
 
   function addPlus(line) {
-    return line.replace(/(^|\s)(\+?)([\p{L}-]+)/gu, (match, space, plus, word) => `${space}${prepositions.has(word.toLocaleLowerCase("ru-RU")) ? "+" : plus}${word}`);
+    return line.replace(/(^|\s)(\+?)([\p{L}-]+)/gu, (match, space, plus, word) => `${space}${isPreposition(word.toLocaleLowerCase("ru-RU")) ? "+" : plus}${word}`);
   }
 
   function calculate() {
