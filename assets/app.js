@@ -33,7 +33,6 @@
     const quoteSetting = $("settingQuote");
     const copyFrequencySetting = $("settingCopyFrequency");
     const autoLemmaFrequencySetting = $("settingAutoLemmaFrequency");
-    const siteFontsSetting = $("settingSiteFonts");
     const frequencyMode = $("frequencyMode");
     const undoButton = $("undoButton");
     const redoButton = $("redoButton");
@@ -124,7 +123,6 @@
         frequencyMode: frequencyMode.checked,
         copyFrequency: copyFrequencySetting.checked,
         autoLemmaFrequency: autoLemmaFrequencySetting.checked,
-        siteFonts: siteFontsSetting.checked,
         focusId: focused ? focused.id : null,
         selectionStart: focused ? focused.selectionStart : null,
         selectionEnd: focused ? focused.selectionEnd : null
@@ -139,7 +137,7 @@
         a.queryRows === b.queryRows && a.groups === b.groups && a.assignments === b.assignments &&
         a.click === b.click && a.clean === b.clean && a.cleanPhrases === b.cleanPhrases && a.dash === b.dash && a.quote === b.quote &&
         a.frequencyMode === b.frequencyMode && a.copyFrequency === b.copyFrequency &&
-        a.autoLemmaFrequency === b.autoLemmaFrequency && a.siteFonts === b.siteFonts;
+        a.autoLemmaFrequency === b.autoLemmaFrequency;
     }
     function storeHistory(kind = "action", field = "") {
       if (restoringHistory) return;
@@ -248,9 +246,6 @@
         recalculate();
       });
     }
-    function syncFontMode() {
-      document.documentElement.classList.toggle("legacy-fonts", !siteFontsSetting.checked);
-    }
     function applySnapshot(state) {
       restoringHistory = true;
       if (timer !== null) { clearTimeout(timer); timer = null; }
@@ -278,12 +273,10 @@
       frequencyMode.checked = Boolean(state.frequencyMode);
       copyFrequencySetting.checked = Boolean(state.copyFrequency);
       autoLemmaFrequencySetting.checked = Boolean(state.autoLemmaFrequency);
-      siteFontsSetting.checked = state.siteFonts !== false;
       wordsInput.value = dashSetting.checked ? formatWords(wordTextToLines(rawWords)) : wordTextToLines(rawWords);
       syncFrequencyFilterVisibility();
       sourceCache = { value: queriesInput.value, rows: queryRows };
       queueMorphology(queryRows.flatMap(row => getWords(queryPhrase(row.line))));
-      syncFontMode();
       lastRenderedClickable = null;
       syncClickableView();
       recalculate();
@@ -687,7 +680,6 @@
           copyFrequency: copyFrequencySetting.checked,
           copyFrequencyVersion: 2,
           autoLemmaFrequency: autoLemmaFrequencySetting.checked,
-          siteFonts: siteFontsSetting.checked,
           queryTextFilter: queryTextFilter.value,
           frequencyFilterOperator: frequencyFilterOperator.value,
           frequencyFilterValue: frequencyFilterValue.value
@@ -781,7 +773,6 @@
       frequencyMode.checked = Boolean(settings.frequencyMode);
       copyFrequencySetting.checked = Number(settings.copyFrequencyVersion) >= 2 && Boolean(settings.copyFrequency);
       autoLemmaFrequencySetting.checked = Boolean(settings.autoLemmaFrequency);
-      siteFontsSetting.checked = settings.siteFonts !== false;
       wordsInput.value = dashSetting.checked ? formatWords(wordTextToLines(rawWords)) : wordTextToLines(rawWords);
       queryTextFilter.value = typeof settings.queryTextFilter === "string" ? settings.queryTextFilter.slice(0, 200) : "";
       frequencyFilterOperator.value = settings.frequencyFilterOperator === "lt" ? "lt" : "gt";
@@ -791,7 +782,6 @@
       syncFrequencyFilterVisibility();
       lemmaFrequencyHasResult = false;
       $("lemmaFrequencyItems").replaceChildren(lemmaFrequencyMessage("Нажмите «Обновить»"));
-      syncFontMode();
       sourceCache = { value: queriesInput.value, rows: queryRows };
       queueMorphology(queryRows.flatMap(row => getWords(queryPhrase(row.line))));
       lastRenderedClickable = null;
@@ -2107,10 +2097,6 @@
       if (autoLemmaFrequencySetting.checked) refreshLemmaFrequency();
       storeHistory("action", "setting");
     });
-    siteFontsSetting.addEventListener("change", () => {
-      syncFontMode();
-      storeHistory("action", "setting");
-    });
     undoButton.addEventListener("click", undo);
     redoButton.addEventListener("click", redo);
     clickableOutput.addEventListener("keydown", e => {
@@ -2313,13 +2299,11 @@
         frequencyMode.checked = false;
         copyFrequencySetting.checked = false;
         autoLemmaFrequencySetting.checked = false;
-        siteFontsSetting.checked = true;
         syncFrequencyFilterVisibility();
         $("groupName").value = "";
         $("importProjectFile").value = "";
         $("lemmaFrequencyItems").replaceChildren(lemmaFrequencyMessage("Нажмите «Обновить»"));
         syncPageTitle();
-        syncFontMode();
         syncClickableView();
         recalculate();
         wordsScroll.edited();
