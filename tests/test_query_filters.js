@@ -8,12 +8,15 @@ const source = fs.readFileSync(path.join(__dirname, "..", "assets", "app.js"), "
 
 const specialRules = source.slice(source.indexOf("    const SPECIAL_FILTER_VERSION"), source.indexOf("    const manualGroups"));
 const getWords = require("../assets/query-text.js").words;
-const groups = new Function(specialRules + "return SPECIAL_GROUPS;")();
+const { groups, restoreSpecialTerms } = new Function(specialRules + "return { groups: SPECIAL_GROUPS, restoreSpecialTerms };")();
 const geo = groups.geo.terms.split("\n");
 assert.ok(["аджария", "новгород", "йошкар", "москва", "тверь", "благовещенский"].every(term => geo.includes(term)));
 assert.ok(["семей", "россия", "рф", "сибирь", "европа", "нижний", "великий"].every(term => !geo.includes(term)));
 assert.ok(geo.every(term => term === term.toLowerCase() && getWords(term).length <= 2));
 assert.ok(groups.conversion.terms.split("\n").includes("запись"));
+assert.ok(geo.includes("спб"));
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "петербург\nсвой город" }), "петербург\nсвой город\nспб");
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "свой город" }), "свой город");
 assert.deepEqual(groups.money.terms.split("\n"), ["цена", "стоимость", "сколько стоит"]);
 
 function extractFunction(name) {

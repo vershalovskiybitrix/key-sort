@@ -703,7 +703,7 @@
         const special = Object.hasOwn(SPECIAL_GROUPS, group.special) && typeof group.terms === "string"
           ? {
               special: group.special,
-              terms: group.filterVersion === SPECIAL_FILTER_VERSION ? group.terms : SPECIAL_GROUPS[group.special].terms,
+              terms: restoreSpecialTerms(group),
               filterVersion: SPECIAL_FILTER_VERSION
             }
           : {};
@@ -1403,7 +1403,7 @@
     const VIRTUAL_ROW_HEIGHT = 24;
     const VIRTUAL_OVERSCAN = 20;
     let lastRenderedClickable = null;
-    const SPECIAL_FILTER_VERSION = 3;
+    const SPECIAL_FILTER_VERSION = 4;
     const SPECIAL_GROUPS = {
       geo: { name: "Гео", terms: [
         "абакан абиджан аджария актау алексеевка алмалык альметьевский амман амстердам",
@@ -1437,7 +1437,7 @@
         "пермь петербург петрозаводский печора подольский подпорожье полоцк полоцкий прага",
         "приозерский прокопьевский протвино псков пущино пятигорск рабат ревда речица",
         "ржев россошь ростов рубцовский руза рузаевка рустави рыбинский рязань",
-        "салехард санкт-петербург сарапул саратов саров сатка светлогорск светлогорский северобайкальск",
+        "салехард санкт-петербург сарапул саратов саров сатка светлогорск светлогорский северобайкальск спб",
         "северодвинский североуральск североуральский сегежа серпухов сеул сибай смоленский снежинск",
         "солигорск соликамский солнечногорский сортавала ставрополь стерлитамак стокгольм стрежевой ступино",
         "сургут сызрань сыктывкар таганрог тайшет тамбов ташкент тбилиси тверской",
@@ -1452,6 +1452,14 @@
       conversion: { name: "Конверсионные", terms: "запись\nзаписаться\nзаписываться\nзаявка\nзаказ\nзаказать\nзаказывать\nпредзаказ\nпредзаказать\nбронь\nбронирование\nбронировать\nзабронировать\nкупить\nпокупать\nпокупка\nрегистрация\nзарегистрироваться" },
       money: { name: "Денежные", terms: "цена\nстоимость\nсколько стоит" }
     };
+
+    function restoreSpecialTerms(group) {
+      if (group.filterVersion < 3 || group.filterVersion === undefined) return SPECIAL_GROUPS[group.special].terms;
+      if (group.filterVersion !== 3 || group.special !== "geo") return group.terms;
+      const terms = group.terms.split(/\r?\n/u).map(line => line.trim().toLocaleLowerCase("ru-RU"));
+      if ((!terms.includes("петербург") && !terms.includes("санкт-петербург")) || terms.includes("спб")) return group.terms;
+      return group.terms.trimEnd() + "\nспб";
+    }
 
     const manualGroups = () => groups.filter(group => !group.special);
     let automaticAssignments = new Map();
