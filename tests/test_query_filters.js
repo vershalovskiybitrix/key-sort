@@ -8,23 +8,13 @@ const source = fs.readFileSync(path.join(__dirname, "..", "assets", "app.js"), "
 
 const specialRules = source.slice(source.indexOf("    const SPECIAL_FILTER_VERSION"), source.indexOf("    const manualGroups"));
 const getWords = require("../assets/query-text.js").words;
-const { SPECIAL_GROUPS, updatedSpecialTerms } = new Function("getWords",
-  specialRules + "return { SPECIAL_GROUPS, updatedSpecialTerms };")(getWords);
-const geoTerms = updatedSpecialTerms("geo",
-  "Семей\nСтроитель\nКурган\nМосты\nнижний\nвеликий\nНижний Новгород\nВеликий Новгород\nБлаговещенск\nМой район");
-assert.deepEqual(geoTerms.split("\n"), [
-  "Нижний Новгород", "нижегородский", "нижегородец", "нижегородка",
-  "Великий Новгород", "новгородский", "новгородец", "великом новгороде",
-  "великого новгорода", "великому новгороду", "великим новгородом",
-  "Благовещенск", "благовещенец", "благовещенка", "благовещенский", "Мой район"
-]);
-const conversionTerms = updatedSpecialTerms("conversion", SPECIAL_GROUPS.conversion.legacyTerms).split("\n");
-assert.ok(["записываться", "бронирование", "доступный для заказа", "запись на приём"].every(word => conversionTerms.includes(word)));
-assert.ok(!conversionTerms.includes("запись"));
-const moneyTerms = updatedSpecialTerms("money", SPECIAL_GROUPS.money.legacyTerms).split("\n");
-assert.ok(["скидка", "бесплатно", "платный", "предоплата", "сколько стоят", "ценовой"].every(word => moneyTerms.includes(word)));
-assert.ok(!moneyTerms.includes("стоит"));
-assert.deepEqual(updatedSpecialTerms("money", "особый тариф\nмой прайс").split("\n"), ["особый тариф", "мой прайс"]);
+const groups = new Function(specialRules + "return SPECIAL_GROUPS;")();
+const geo = groups.geo.terms.split("\n");
+assert.ok(["аджария", "новгород", "йошкар", "москва", "тверь", "благовещенский"].every(term => geo.includes(term)));
+assert.ok(["семей", "россия", "рф", "сибирь", "европа", "нижний", "великий"].every(term => !geo.includes(term)));
+assert.ok(geo.every(term => term === term.toLowerCase() && getWords(term).length <= 2));
+assert.ok(groups.conversion.terms.split("\n").includes("запись"));
+assert.deepEqual(groups.money.terms.split("\n"), ["цена", "стоимость", "сколько стоит"]);
 
 function extractFunction(name) {
   const start = source.indexOf(`function ${name}(`);
