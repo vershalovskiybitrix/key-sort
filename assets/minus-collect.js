@@ -2,58 +2,72 @@
   "use strict";
   const queryText = typeof module === "object" && module.exports ? require("./query-text.js") : window.KeySortQueryText;
 
-  function queryLines(text) {
-    return text.split(/\r?\n/u).map(line => {
+  function queryWords(text) {
+    return text.split(/\r?\n/u).flatMap(line => {
       if (/^запрос\s*[,;\t]\s*частотность\s*$/iu.test(line.trim())) return [];
       return queryText.words(queryText.splitFrequency(line).phrase, true);
     });
   }
 
-  function queryWords(text) {
-    return queryLines(text).flat();
-  }
+  // Published Russian and English stop-word lists from Yandex Direct.
+  // https://yandex.ru/support/direct/ru/keywords/keywords
+  const yandexStopWords = new Set(`
+    а вы которые мою но свои то
+    будем да который моя о своим тобой
+    будет для кто мы об своими тобою
+    будешь до меня на один своих того
+    буду его мне нам одна свой той
+    будут ее мной нами одни свою только
+    будь ей мною нас одним своя том
+    будьте ему мог наш одними себе тому
+    бы если моги наша одних себя тот
+    был есть могите наше одно собой ту
+    была еще могла нашего одного собою ты
+    были ею могли нашей одной та у
+    было же могло нашем одном так уже
+    быть за могу нашему одному такая чего
+    в и могут нашею одною такие чем
+    вам из мое наши одну таким чему
+    вами или моего нашим он такими что
+    вас им моей нашими она таких чтобы
+    весь ими моем наших они такого эта
+    во их моему нашу оно такое эти
+    вот к моею не от такой этим
+    все как можем него по таком этими
+    всего кем может нее при такому этих
+    всей ко можете ней с такою это
+    всем когда можешь нем сам такую этого
+    всеми кого мои нему свое те этой
+    всему ком моим нет своего тебе этом
+    всех кому моими нею своей тебя этому
+    всею которая моих ним своем тем этот
+    всю которое мой ними своему теми эту
+    вся которую мочь них своею тех я
+    a be i on to
+    about but if one was
+    all by in or we
+    an can is so what
+    and do it that which
+    any for my the will
+    are from no ther with
+    as have not they would
+    at her of this you
+  `.trim().split(/\s+/u));
+  const isYandexStopWord = word => yandexStopWords.has(word.replaceAll("ё", "е"));
 
-  const compoundPrepositions = new Set([
-    "в адрес", "в виде", "в зависимости от", "в качестве", "в направлении", "в нарушение", "в отношении",
-    "в отличие от", "в пользу", "в преддверии", "в продолжение", "в противовес", "в противоположность",
-    "в рамках", "в расчёте на", "в расчете на", "в связи с", "в силу", "в случае", "в соответствии с",
-    "в сравнении с", "в течение", "в целях", "во время", "во избежание", "во имя", "во исполнение", "во славу",
-    "вплоть до", "за вычетом", "за исключением", "за недостаточностью", "за неимением", "за отсутствием",
-    "за пределами", "за счёт", "за счет", "исходя из", "на основании", "на случай",
-    "наравне с", "наряду с", "начиная с", "невзирая на", "независимо от", "несмотря на", "по адресу", "по истечении",
-    "по мере", "по меркам", "по направлению к", "по отношению к", "по поводу", "по праву", "по причине", "по случаю",
-    "по сравнению с", "по условиям", "под видом", "под предлогом", "при наличии", "при условии", "рядом с",
-    "с поправкой на", "с учётом", "с учетом", "смотря по", "согласно с", "совместно с", "судя по"
-  ]);
-
-  function compoundPrepositionIndices(lines) {
-    const indices = new Set();
-    let offset = 0;
-    for (const line of lines) {
-      for (let index = 0; index < line.length; index++) {
-        for (let size = 2; size <= 3; size++) {
-          if (index + size > line.length || !compoundPrepositions.has(line.slice(index, index + size).join(" "))) continue;
-          for (let part = index; part < index + size; part++) indices.add(offset + part);
-        }
-      }
-      offset += line.length;
-    }
-    return indices;
-  }
-
-  function collect(target, irrelevant, analyses, compoundIndices = new Set()) {
+  function collect(target, irrelevant, analyses) {
     const lemma = word => analyses.get(word)?.lemma || word;
     const excluded = new Set(target.map(lemma));
     const counts = new Map();
-    for (const [index, word] of irrelevant.entries()) {
+    for (const word of irrelevant) {
       const id = lemma(word);
       if (excluded.has(id)) continue;
-      if (!counts.has(id)) counts.set(id, { lemma: id, count: 0, countWithoutPrepositions: 0, adverbOrPronoun: false });
+      if (!counts.has(id)) counts.set(id, { lemma: id, count: 0, countWithoutYandexStopWords: 0, adverbOrPronoun: false });
       const row = counts.get(id);
       const pos = analyses.get(word)?.pos;
       row.count += 1;
-      if (!compoundIndices.has(index) && pos !== "PREP" && !queryText.isPreposition(word) && !queryText.isPreposition(id)) {
-        row.countWithoutPrepositions += 1;
+      if (!isYandexStopWord(word) && !isYandexStopWord(id)) {
+        row.countWithoutYandexStopWords += 1;
       }
       row.adverbOrPronoun ||= pos === "ADVB" || pos === "NPRO";
     }
@@ -67,13 +81,13 @@
     "так там тут уже"
   ].join(" ").split(" "));
   function visibleRows(rows, options) {
-    const visible = options.withoutPrepositions
-      ? rows.map(row => ({ ...row, count: row.countWithoutPrepositions }))
+    const visible = options.withoutYandexStopWords
+      ? rows.map(row => ({ ...row, count: row.countWithoutYandexStopWords }))
       : rows;
     const filtered = visible.filter(row => row.count > 0 &&
       (!options.withoutAdverbsAndPronouns || !(row.adverbOrPronoun || adverbsAndPronouns.has(row.lemma))) &&
       (!options.repeatedOnly || row.count >= 2));
-    if (options.withoutPrepositions) filtered.sort((a, b) => b.count - a.count || a.lemma.localeCompare(b.lemma, "ru"));
+    if (options.withoutYandexStopWords) filtered.sort((a, b) => b.count - a.count || a.lemma.localeCompare(b.lemma, "ru"));
     return filtered;
   }
 
@@ -82,7 +96,7 @@
   }
 
   if (typeof module === "object" && module.exports) {
-    module.exports = { queryWords, queryLines, compoundPrepositionIndices, collect, visibleRows, copyText };
+    module.exports = { queryWords, collect, visibleRows, copyText };
     return;
   }
 
@@ -94,7 +108,7 @@
   const copy = document.getElementById("collectCopy");
   const analyses = new Map();
   const optionFields = {
-    withoutPrepositions: document.getElementById("collectWithoutPrepositions"),
+    withoutYandexStopWords: document.getElementById("collectWithoutYandexStopWords"),
     withoutAdverbsAndPronouns: document.getElementById("collectWithoutAdverbsAndPronouns"),
     repeatedOnly: document.getElementById("collectRepeatedOnly"),
     withFrequency: document.getElementById("collectWithFrequency")
@@ -123,8 +137,7 @@
 
   async function calculate(signal) {
     const target = queryWords(queries.value);
-    const irrelevantLines = queryLines(minuses.value);
-    const irrelevant = irrelevantLines.flat();
+    const irrelevant = queryWords(minuses.value);
     if (!target.length || !irrelevant.length) return;
     api.setStatus(status, "Проверка словоформ…");
     const tokens = new Set([...target, ...irrelevant]);
@@ -141,7 +154,7 @@
         for (const [word, analysis] of Object.entries((await response.json()).analyses)) analyses.set(word, analysis);
       }
       if (signal.aborted) return;
-      result = collect(target, irrelevant, analyses, compoundPrepositionIndices(irrelevantLines));
+      result = collect(target, irrelevant, analyses);
       render();
       api.setStatus(status, result.length ? "" : "Подходящих минус-слов нет.");
     } catch (error) {
@@ -175,6 +188,7 @@
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     for (const [key, input] of Object.entries(optionFields)) input.checked = saved?.[key] === true;
+    optionFields.withoutYandexStopWords.checked = (saved?.withoutYandexStopWords ?? saved?.withoutPrepositions) === true;
   } catch {}
 
   for (const [key, input] of Object.entries(optionFields)) input.addEventListener("change", () => {

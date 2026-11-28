@@ -34,23 +34,18 @@ assert.deepEqual(queryText.words("Санкт-Петербург 2.0"), ["сан�
 const pronouns = minusCollect.collect([], ["этом", "другого", "дом"], new Map([["другого", { lemma: "другой", pos: "ADJ" }]]));
 assert.deepEqual(minusCollect.visibleRows(pronouns, { withoutAdverbsAndPronouns: true }).map(row => row.lemma), ["дом"]);
 
-const irrelevantLines = minusCollect.queryLines([
-  "В связи с ремонтом,100", "искать связь", "устойчивая связь", "насчёт доставки", "вокруг дома",
-  "ввиду погоды", "согласно правилам", "из-за пробок", "мимо магазина", "в течение лета", "в", "течение реки"
-].join("\n"));
-const prepositionRows = minusCollect.collect([], irrelevantLines.flat(), new Map([
+const irrelevant = minusCollect.queryWords("а не это её в связи с ремонтом,100\nискать связь\nремонт and not a");
+const stopWordRows = minusCollect.collect([], irrelevant, new Map([
   ["связи", { lemma: "связь", pos: "NOUN" }],
-  ["насчёт", { lemma: "насчёт", pos: "AMBIGUOUS" }],
-  ["вокруг", { lemma: "вокруг", pos: "AMBIGUOUS" }]
-]), minusCollect.compoundPrepositionIndices(irrelevantLines));
-const withoutPrepositions = minusCollect.visibleRows(prepositionRows, { withoutPrepositions: true });
-assert.equal(prepositionRows.find(row => row.lemma === "связь").count, 3);
-assert.equal(withoutPrepositions.find(row => row.lemma === "связь").count, 2);
-assert.equal(withoutPrepositions.find(row => row.lemma === "течение").count, 1);
-const removed = new Set(["в", "с", "насчёт", "вокруг", "ввиду", "согласно", "из-за", "мимо"]);
-assert.ok(withoutPrepositions.every(row => !removed.has(row.lemma)));
-assert.equal(minusCollect.copyText(minusCollect.visibleRows(prepositionRows, {
-  withoutPrepositions: true, repeatedOnly: true
+  ["её", { lemma: "она", pos: "AMBIGUOUS" }]
+]));
+const withoutStopWords = minusCollect.visibleRows(stopWordRows, { withoutYandexStopWords: true });
+assert.equal(stopWordRows.find(row => row.lemma === "не").count, 1);
+assert.equal(withoutStopWords.find(row => row.lemma === "связь").count, 2);
+const removed = new Set(["а", "не", "это", "она", "в", "с", "and", "not", "a"]);
+assert.ok(withoutStopWords.every(row => !removed.has(row.lemma)));
+assert.equal(minusCollect.copyText(minusCollect.visibleRows(stopWordRows, {
+  withoutYandexStopWords: true, repeatedOnly: true
 }), true), "связь\t2");
 
 console.log("query parser tests passed");
