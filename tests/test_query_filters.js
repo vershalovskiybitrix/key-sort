@@ -15,7 +15,9 @@ assert.ok(["семей", "россия", "рф", "сибирь", "европа",
 assert.ok(geo.every(term => term === term.toLowerCase() && getWords(term).length <= 2));
 assert.ok(groups.conversion.terms.split("\n").includes("запись"));
 assert.ok(geo.includes("спб"));
-assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "петербург\nсвой город" }), "петербург\nсвой город\nспб");
+assert.ok(geo.includes("петербургский"));
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "петербург\nсвой город" }), "петербург\nсвой город\nспб\nпетербургский");
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 4, terms: "спб\nсвой город" }), "спб\nсвой город\nпетербургский");
 assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "свой город" }), "свой город");
 assert.deepEqual(groups.money.terms.split("\n"), ["цена", "стоимость", "сколько стоит"]);
 
