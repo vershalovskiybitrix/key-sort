@@ -223,12 +223,18 @@
     api.setStatus(status, `Сбор завершён. Уникальных фраз: ${state.rows.size}. Активных веток: ${state.frontier.length}.`);
   }));
 
-  document.getElementById("parserCopy").addEventListener("click", async () => {
+  async function copyResults(withCounts) {
     const rows = sortedRows();
     if (!rows.length) return;
-    await navigator.clipboard.writeText(rows.map(row => `${row.phrase}\t${row.count}`).join("\n"));
-    api.setStatus(status, `Скопировано строк: ${rows.length}.`);
-  });
+    try {
+      await navigator.clipboard.writeText(rows.map(row => withCounts ? `${row.phrase}\t${row.count}` : row.phrase).join("\n"));
+      api.setStatus(status, `Скопировано строк: ${rows.length}.`);
+    } catch {
+      api.setStatus(status, "Не удалось скопировать результат.", true);
+    }
+  }
+  document.getElementById("parserCopy").addEventListener("click", () => copyResults(true));
+  document.getElementById("parserCopyWithoutCounts").addEventListener("click", () => copyResults(false));
 
   queryField.addEventListener("input", scheduleSave);
   minusField.addEventListener("input", scheduleSave);
