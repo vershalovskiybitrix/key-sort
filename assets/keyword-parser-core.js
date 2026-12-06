@@ -9,16 +9,18 @@
   const chars = value => Array.from(value).length;
   const queryText = typeof module === "object" && module.exports ? require("./query-text.js") : window.KeySortQueryText;
   const words = value => queryText.words(clean(value), true);
+  const minusWords = value => clean(value).normalize("NFC").toLocaleLowerCase("ru-RU")
+    .match(/!?[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+|\.\d+)*/gu) || [];
   const unique = values => [...new Set(values.map(clean).filter(Boolean))];
 
   function parseRequest(query, minusText) {
     const positive = [];
     const negative = [];
     for (const token of clean(query).split(" ").filter(Boolean)) {
-      if (token.startsWith("-") && token.length > 1) negative.push(...words(token.slice(1)));
+      if (token.startsWith("-") && token.length > 1) negative.push(...minusWords(token.slice(1)));
       else positive.push(token);
     }
-    negative.push(...words(minusText));
+    negative.push(...minusWords(minusText));
     return { basePhrase: clean(positive.join(" ")), userMinusWords: unique(negative) };
   }
 
@@ -28,10 +30,11 @@
     if (!positive) throw new Error("Введите запрос.");
     if (chars(positive) > limit) throw new Error(`Положительная часть запроса длиннее ${limit} символов.`);
     let query = positive;
-    const added = new Set(words(positive));
+    const positiveWords = new Set(words(positive));
+    const added = new Set();
     const append = word => {
       const normalized = clean(word).toLowerCase();
-      if (!normalized || added.has(normalized)) return true;
+      if (!normalized || added.has(normalized) || positiveWords.has(normalized.replace(/^!/u, ""))) return true;
       const candidate = `${query} -${normalized}`;
       if (chars(candidate) > limit) return false;
       query = candidate;
@@ -87,7 +90,7 @@
       // One candidate is positive in each request and saves one minus character.
       let remaining = QUERY_LIMIT + 1 - chars(base);
       const usedKeys = new Set(parent.pathKeys);
-      const usedWords = new Set([...words(settings.basePhrase), ...parent.pathWords, ...settings.userMinusWords]);
+      const usedWords = new Set([...words(settings.basePhrase), ...parent.pathWords, ...settings.userMinusWords.flatMap(words)]);
       const pool = [];
       for (const item of candidates) {
         const cost = chars(item.lemma) + 2;

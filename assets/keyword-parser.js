@@ -19,7 +19,7 @@
   function updateMinusCount() {
     const { basePhrase, userMinusWords } = core.parseRequest(queryField.value, minusField.value);
     const positiveWords = new Set(core.words(basePhrase));
-    const used = userMinusWords.reduce((sum, word) => sum + (positiveWords.has(word) ? 0 : core.chars(word) + 2), 0);
+    const used = userMinusWords.reduce((sum, word) => sum + (positiveWords.has(word.replace(/^!/u, "")) ? 0 : core.chars(word) + 2), 0);
     const available = Math.max(0, core.QUERY_LIMIT - core.chars(basePhrase));
     const over = used > available;
     minusCount.textContent = `${over ? "!!! " : ""}${used} / ${available}`;
@@ -140,7 +140,7 @@
     const lemmaByWord = await lemmaMapForRows(rows);
     const excludedWords = core.unique([
       ...core.words(state.settings.basePhrase),
-      ...state.settings.userMinusWords
+      ...state.settings.userMinusWords.flatMap(core.words)
     ]);
     const excludedAnalyses = await lemmaMapForRows(excludedWords.map(phrase => ({ phrase })));
     const excludedKeys = new Set(excludedWords.map(word => excludedAnalyses[word]?.key).filter(Boolean));

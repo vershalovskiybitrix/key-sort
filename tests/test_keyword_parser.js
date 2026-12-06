@@ -5,6 +5,10 @@ const core = require("../assets/keyword-parser-core.js");
 const parsed = core.parseRequest("психолог -бесплатно", "онлайн, бесплатно");
 assert.equal(parsed.basePhrase, "психолог");
 assert.deepEqual(parsed.userMinusWords, ["бесплатно", "онлайн"]);
+const exact = core.parseRequest("габ -!габо", "!габа\n-!габо, чай");
+assert.deepEqual(exact.userMinusWords, ["!габо", "!габа", "чай"]);
+assert.equal(core.buildQuery(exact.basePhrase, [], exact.userMinusWords, []), "габ -!габо -!габа -чай");
+assert.equal(core.buildQuery("я".repeat(395), [], ["!а", "!б"], []), "я".repeat(395) + " -!а");
 
 const automatic = Array.from({ length: 100 }, (_, index) => `слово${index}`);
 const query = core.buildQuery("психолог", ["консультация"], ["бесплатно"], automatic);
