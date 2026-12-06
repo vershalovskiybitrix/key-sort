@@ -9,16 +9,50 @@
   const chars = value => Array.from(value).length;
   const queryText = typeof module === "object" && module.exports ? require("./query-text.js") : window.KeySortQueryText;
   const words = value => queryText.words(clean(value), true);
-  const minusWords = value => clean(value).normalize("NFC").toLocaleLowerCase("ru-RU")
-    .match(/!?[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+|\.\d+)*/gu) || [];
+  const groupEnds = { '"': '"', "[": "]", "(": ")" };
+
+  function groupEnd(text, start) {
+    const stack = [groupEnds[text[start]]];
+    for (let index = start + 1; index < text.length; index += 1) {
+      const character = text[index];
+      const expected = stack[stack.length - 1];
+      if (character === expected) {
+        stack.pop();
+        if (!stack.length) return index + 1;
+      } else if (expected !== '"' && groupEnds[character]) {
+        stack.push(groupEnds[character]);
+      }
+    }
+    return text.length;
+  }
+
+  function minusWords(value) {
+    const text = clean(value).normalize("NFC").toLocaleLowerCase("ru-RU");
+    const tokens = /["[(]|(?:!\s*)?[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+|\.\d+)*/gu;
+    const result = [];
+    for (let match; (match = tokens.exec(text));) {
+      if (groupEnds[match[0]]) tokens.lastIndex = groupEnd(text, match.index);
+      result.push(text.slice(match.index, tokens.lastIndex).replace(/^!\s*/u, "!"));
+    }
+    return result;
+  }
   const unique = values => [...new Set(values.map(clean).filter(Boolean))];
 
   function parseRequest(query, minusText) {
     const positive = [];
     const negative = [];
-    for (const token of clean(query).split(" ").filter(Boolean)) {
-      if (token.startsWith("-") && token.length > 1) negative.push(...minusWords(token.slice(1)));
-      else positive.push(token);
+    const text = clean(query);
+    const tokens = /\S+/gu;
+    for (let match; (match = tokens.exec(text));) {
+      const token = match[0];
+      if (!token.startsWith("-") || token.length === 1) {
+        if (groupEnds[token[0]]) tokens.lastIndex = groupEnd(text, match.index);
+        positive.push(text.slice(match.index, tokens.lastIndex));
+        continue;
+      }
+      const start = match.index + 1;
+      if (groupEnds[text[start]]) tokens.lastIndex = groupEnd(text, start);
+      negative.push(...minusWords(text.slice(start, tokens.lastIndex)));
     }
     negative.push(...minusWords(minusText));
     return { basePhrase: clean(positive.join(" ")), userMinusWords: unique(negative) };

@@ -9,6 +9,10 @@ const exact = core.parseRequest("габ -!габо", "!габа\n-!габо, ч�
 assert.deepEqual(exact.userMinusWords, ["!габо", "!габа", "чай"]);
 assert.equal(core.buildQuery(exact.basePhrase, [], exact.userMinusWords, []), "габ -!габо -!габа -чай");
 assert.equal(core.buildQuery("я".repeat(395), [], ["!а", "!б"], []), "я".repeat(395) + " -!а");
+const grouped = core.parseRequest('габ -"с арендаторами"', '[в москве] (чай|(кофе|пуэр)) +на ! габа');
+assert.deepEqual(grouped.userMinusWords, ['"с арендаторами"', "[в москве]", "(чай|(кофе|пуэр))", "на", "!габа"]);
+assert.equal(core.buildQuery(grouped.basePhrase, [], grouped.userMinusWords, []), 'габ -"с арендаторами" -[в москве] -(чай|(кофе|пуэр)) -на -!габа');
+assert.equal(core.buildQuery("я".repeat(393), [], ['"а б"', "в"], []), "я".repeat(393));
 
 const automatic = Array.from({ length: 100 }, (_, index) => `слово${index}`);
 const query = core.buildQuery("психолог", ["консультация"], ["бесплатно"], automatic);
