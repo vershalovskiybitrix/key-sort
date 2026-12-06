@@ -14,6 +14,17 @@
   const memory = api.pageMemory("keyword-parser", true);
   const queryField = document.getElementById("parserQuery");
   const minusField = document.getElementById("parserMinus");
+  const minusCount = document.getElementById("parserMinusCount");
+
+  function updateMinusCount() {
+    const { basePhrase, userMinusWords } = core.parseRequest(queryField.value, minusField.value);
+    const positiveWords = new Set(core.words(basePhrase));
+    const used = userMinusWords.reduce((sum, word) => sum + (positiveWords.has(word) ? 0 : core.chars(word) + 2), 0);
+    const available = Math.max(0, core.QUERY_LIMIT - core.chars(basePhrase));
+    const over = used > available;
+    minusCount.textContent = `${over ? "!!! " : ""}${used} / ${available}`;
+    minusCount.classList.toggle("over-limit", over);
+  }
   const clearButton = document.getElementById("parserClear");
   const regionsRoot = document.getElementById("parserRegions");
   let saveTimer;
@@ -238,6 +249,8 @@
 
   queryField.addEventListener("input", scheduleSave);
   minusField.addEventListener("input", scheduleSave);
+  queryField.addEventListener("input", updateMinusCount);
+  minusField.addEventListener("input", updateMinusCount);
   regionsRoot.addEventListener("change", scheduleSave);
   window.addEventListener("pagehide", () => {
     if (saveTimer !== undefined || state.running) save();
@@ -247,6 +260,7 @@
     clearTimeout(saveTimer);
     saveTimer = undefined;
     form.reset();
+    updateMinusCount();
     regionPicker.setSignedValue([]);
     resetRows();
     Object.assign(state, { frontier: [], depth: 0, settings: null, job: null });
@@ -266,6 +280,7 @@
     rowChunk = saved.rowChunk || 0;
     if (!rowChunk) dirtyRows = new Map(rows);
   }).catch(reportMemory).finally(() => {
+    updateMinusCount();
     render();
     form.inert = false;
   });

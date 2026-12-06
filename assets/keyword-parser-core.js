@@ -39,7 +39,7 @@
       return true;
     };
     for (const word of unique(userMinusWords)) {
-      if (!append(word)) throw new Error(`Запрос вместе с обязательными минус-словами не помещается в ${limit} символов.`);
+      if (!append(word)) break;
     }
     for (const word of unique(automaticMinusWords)) append(word);
     return query;

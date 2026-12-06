@@ -10,6 +10,9 @@ const automatic = Array.from({ length: 100 }, (_, index) => `слово${index}`
 const query = core.buildQuery("психолог", ["консультация"], ["бесплатно"], automatic);
 assert.ok(core.chars(query) <= 399);
 assert.ok(query.includes(" -бесплатно"));
+assert.equal(core.buildQuery("база", [], ["первый", "слишкомдлинный", "я"], [], 15), "база -первый");
+assert.equal(core.chars(core.buildQuery("я".repeat(396), [], ["а", "б"], [])), 399);
+assert.throws(() => core.buildQuery("я".repeat(400), [], [], []), /Положительная часть/u);
 
 const lemmaByWord = {};
 const rows = [];

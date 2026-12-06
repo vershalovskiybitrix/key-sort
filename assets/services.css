@@ -25,6 +25,7 @@
 .parser-fields .service-field, .parser-fields .region-picker { min-width: 0; }
 .parser-fields .service-field > input { font: var(--type-data); }
 .service-textarea.parser-minus { min-height: calc(8lh + 28px); resize: vertical; }
+.parser-minus-count.over-limit { color: #b00020; }
 .parser-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .service-status { min-height: 20px; margin-top: 10px; white-space: pre-wrap; }
 .service-status.error { border: 1px solid #000; padding: 9px 10px; }
