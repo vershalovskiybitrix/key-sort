@@ -4,6 +4,7 @@
   const services = [
     ["Главная", "/", false],
     ["Парсинг ключей", "keyword-parser.html"],
+    ["Вложенные запросы", "nested-queries.html"],
     ["Прогноз бюджета", "budget-forecast.html"],
     ["Форматирование текста", "text-format.html"],
     ["Вычитание дублей", "subtract.html"],

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru" class="service-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вложенные запросы — Key Sort</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="assets/app.css?v=17">
+  <link rel="stylesheet" href="assets/services.css?v=19">
+</head>
+<body>
+<header class="site-header"><div class="site-header-inner">
+  <a class="site-logo" href="/" aria-label="На главную Key Sort"><img src="assets/vcg-logo.png" alt="Vershalovskiy Consulting Group"></a>
+  <div class="site-tool-title"><h1>Вложенные запросы</h1></div>
+  <div class="site-contacts">Telegram: <a href="https://t.me/vershalovskiy" target="_blank" rel="nofollow noreferrer noopener">@vershalovskiy</a><br>E-mail: <a href="mailto:vcg@vershalovskiy.com">vcg@vershalovskiy.com</a></div>
+</div></header>
+<main>
+  <div class="service-topbar"><div class="field-head-actions"><div class="services-menu-root" data-services-menu></div></div></div>
+  <form id="nestedForm">
+    <div class="service-grid">
+      <label class="service-field">Ключи для проверки<textarea class="service-textarea" id="nestedKeys" required spellcheck="false"></textarea></label>
+      <label class="service-field">Полная выгрузка до чистки<textarea class="service-textarea" id="nestedCorpus" required spellcheck="false"></textarea></label>
+    </div>
+    <p class="help">Одна фраза на строку. Частотность можно вставить вторым столбцом через табуляцию, запятую или точку с запятой.</p>
+    <button class="field-button" id="nestedRun" type="submit">Найти вложенные</button>
+  </form>
+  <div class="service-status" id="nestedStatus" role="status"></div>
+  <section id="nestedResult" hidden aria-labelledby="nestedTitle">
+    <div class="panel-head">
+      <h2 class="panel-title" id="nestedTitle">Результат</h2>
+      <div class="service-checks">
+        <label>Показать <select id="nestedFilter"><option value="all">Все</option><option value="with">Есть вложения</option><option value="without">Не найдено в выгрузке</option></select></label>
+        <label>Сортировка <select id="nestedSort"><option value="count">По числу вложений</option><option value="irrelevant">По доле нецелевых</option></select></label>
+      </div>
+    </div>
+    <div class="help" id="nestedTotal"></div>
+    <div class="data-table-wrap"><table class="data-table nested-table">
+      <thead><tr><th scope="col">Ключ</th><th scope="col">Вложенных</th><th scope="col">Целевых</th><th scope="col">Нецелевых</th><th scope="col">Не проверено</th></tr></thead>
+      <tbody id="nestedRows"></tbody>
+    </table></div>
+  </section>
+</main>
+<script src="assets/services-menu.js?v=9"></script>
+<script src="assets/services-common.js?v=10"></script>
+<script src="assets/query-text.js?v=2"></script>
+<script src="assets/nested-queries.js?v=1"></script>
+</body>
+</html>

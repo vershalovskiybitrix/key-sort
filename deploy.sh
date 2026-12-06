@@ -25,6 +25,7 @@ chmod 0644 \
   text-format.html \
   subtract.html \
   minus-cleanup.html \
+  nested-queries.html \
   minus-collect.html \
   multiplier.html \
   extension-install.html \
@@ -42,6 +43,7 @@ chmod 0644 \
   assets/text-format.js \
   assets/subtract.js \
   assets/minus-cleanup.js \
+  assets/nested-queries.js \
   assets/minus-collect.js \
   assets/multiplier.js \
   assets/favicon.ico \

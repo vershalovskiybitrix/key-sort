@@ -26,6 +26,11 @@
 .parser-fields .service-field > input { font: var(--type-data); }
 .service-textarea.parser-minus { min-height: calc(8lh + 28px); resize: vertical; }
 .parser-minus-count.over-limit { color: #b00020; }
+.nested-table td:first-child { white-space: normal; min-width: 280px; vertical-align: top; }
+.nested-table td { vertical-align: top; }
+.nested-table summary { cursor: pointer; }
+.nested-table ul { padding-inline-start: 16px; margin: 6px 0; }
+.nested-branch-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-block: 4px; }
 .parser-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .service-status { min-height: 20px; margin-top: 10px; white-space: pre-wrap; }
 .service-status.error { border: 1px solid #000; padding: 9px 10px; }
