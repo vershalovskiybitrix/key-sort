@@ -16,12 +16,14 @@ assert.ok(geo.every(term => term === term.toLowerCase() && getWords(term).length
 assert.ok(groups.conversion.terms.split("\n").includes("запись"));
 assert.ok(geo.includes("спб"));
 assert.ok(geo.includes("петербургский"));
-const newGeoNames = "питер\nекат\nнск\nрк\nрб\nмосковской\nорск";
+const regionalTerms = "самара\nбашкортостан\nбашкоростан";
+const newGeoNames = "питер\nекат\nнск\nрк\nрб\nмосковской\nорск\n" + regionalTerms;
 assert.ok(newGeoNames.split("\n").every(term => geo.includes(term)));
 assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "петербург\nсвой город" }), "петербург\nсвой город\nспб\nпетербургский\n" + newGeoNames);
 assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 4, terms: "спб\nсвой город" }), "спб\nсвой город\nпетербургский\n" + newGeoNames);
-assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 5, terms: "ПИТЕР\nсвой город" }), "ПИТЕР\nсвой город\nекат\nнск\nрк\nрб\nмосковской\nорск");
-assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 6, terms: "ОРСК\nсвой город" }), "ОРСК\nсвой город\nмосковской");
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 5, terms: "ПИТЕР\nсвой город" }), "ПИТЕР\nсвой город\nекат\nнск\nрк\nрб\nмосковской\nорск\n" + regionalTerms);
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 6, terms: "ОРСК\nсвой город" }), "ОРСК\nсвой город\nмосковской\n" + regionalTerms);
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 7, terms: "Самара" }), "Самара\nбашкортостан\nбашкоростан");
 assert.deepEqual(groups.money.terms.split("\n"), ["цена", "стоимость", "сколько стоит"]);
 
 function extractFunction(name) {
