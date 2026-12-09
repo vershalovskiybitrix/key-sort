@@ -16,9 +16,11 @@ assert.ok(geo.every(term => term === term.toLowerCase() && getWords(term).length
 assert.ok(groups.conversion.terms.split("\n").includes("запись"));
 assert.ok(geo.includes("спб"));
 assert.ok(geo.includes("петербургский"));
-assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "петербург\nсвой город" }), "петербург\nсвой город\nспб\nпетербургский");
-assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 4, terms: "спб\nсвой город" }), "спб\nсвой город\nпетербургский");
-assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "свой город" }), "свой город");
+const newGeoNames = "питер\nекат\nнск\nрк\nрб";
+assert.ok(newGeoNames.split("\n").every(term => geo.includes(term)));
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 3, terms: "петербург\nсвой город" }), "петербург\nсвой город\nспб\nпетербургский\n" + newGeoNames);
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 4, terms: "спб\nсвой город" }), "спб\nсвой город\nпетербургский\n" + newGeoNames);
+assert.equal(restoreSpecialTerms({ special: "geo", filterVersion: 5, terms: "ПИТЕР\nсвой город" }), "ПИТЕР\nсвой город\nекат\nнск\nрк\nрб");
 assert.deepEqual(groups.money.terms.split("\n"), ["цена", "стоимость", "сколько стоит"]);
 
 function extractFunction(name) {

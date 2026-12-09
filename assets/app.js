@@ -1403,7 +1403,8 @@
     const VIRTUAL_ROW_HEIGHT = 24;
     const VIRTUAL_OVERSCAN = 20;
     let lastRenderedClickable = null;
-    const SPECIAL_FILTER_VERSION = 5;
+    const SPECIAL_FILTER_VERSION = 6;
+    const GEO_SHORT_NAMES = ["питер", "екат", "нск", "рк", "рб"];
     const SPECIAL_GROUPS = {
       geo: { name: "Гео", terms: [
         "абакан абиджан аджария актау алексеевка алмалык альметьевский амман амстердам",
@@ -1448,7 +1449,7 @@
         "чебоксары челябинск челябинский черемхово череповец черноголовка чирчик чистополь чита",
         "шадринский шатура шахрисабз шебекино шклов шумерля шуя щёлково экибастуз",
         "электроугли элиста югорский юрга якутский ярославль"
-      ].join(" ").replaceAll(" ", "\n") },
+      ].join(" ").replaceAll(" ", "\n") + "\n" + GEO_SHORT_NAMES.join("\n") },
       conversion: { name: "Конверсионные", terms: "запись\nзаписаться\nзаписываться\nзаявка\nзаказ\nзаказать\nзаказывать\nпредзаказ\nпредзаказать\nбронь\nбронирование\nбронировать\nзабронировать\nкупить\nпокупать\nпокупка\nрегистрация\nзарегистрироваться" },
       money: { name: "Денежные", terms: "цена\nстоимость\nсколько стоит" }
     };
@@ -1457,11 +1458,13 @@
       if (group.filterVersion < 3 || group.filterVersion === undefined) return SPECIAL_GROUPS[group.special].terms;
       if (group.filterVersion >= SPECIAL_FILTER_VERSION || group.special !== "geo") return group.terms;
       const terms = group.terms.split(/\r?\n/u).map(line => line.trim().toLocaleLowerCase("ru-RU"));
-      if (!terms.some(term => ["петербург", "санкт-петербург", "спб"].includes(term))) return group.terms;
       const additions = [];
-      if (group.filterVersion === 3 && !terms.includes("спб")) additions.push("спб");
-      if (!terms.includes("петербургский")) additions.push("петербургский");
-      return additions.length ? [group.terms.trimEnd(), ...additions].join("\n") : group.terms;
+      if (group.filterVersion < 5 && terms.some(term => ["петербург", "санкт-петербург", "спб"].includes(term))) {
+        if (group.filterVersion === 3 && !terms.includes("спб")) additions.push("спб");
+        if (!terms.includes("петербургский")) additions.push("петербургский");
+      }
+      additions.push(...GEO_SHORT_NAMES.filter(term => !terms.includes(term)));
+      return additions.length ? [group.terms.trimEnd(), ...additions].filter(Boolean).join("\n") : group.terms;
     }
 
     const manualGroups = () => groups.filter(group => !group.special);
@@ -1473,6 +1476,7 @@
     const queryWordsCache = new WeakMap();
 
     function geoFilterKey(word) {
+      if (GEO_SHORT_NAMES.includes(word)) return `geo-short:${word}`;
       const adjective = word.match(/^([а-яё]+[сц]к)(?:ий|ая|ое|ие|ого|ому|им|ом|ой|ую|их|ими|ою)$/u);
       return adjective ? `geo-adjective:${adjective[1]}` : morphKey(word);
     }
