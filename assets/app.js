@@ -71,6 +71,10 @@
     let groups = createDefaultGroups();
     let assignments = Object.create(null);
     const morphCache = new Map();
+    const MORPH_CACHE_KEY = "word-analyses-v1";
+    const MORPH_CACHE_LIMIT = 20_000;
+    const pendingMorphCache = new Map();
+    let morphCacheSaveTimer;
     const morphQueued = new Set();
     let morphLoading = false;
     let morphAvailable = true;
@@ -583,7 +587,7 @@
           currentBatch = Array.from(morphQueued).slice(0, MORPH_BATCH_SIZE);
           currentBatch.forEach(word => morphQueued.delete(word));
           const analyses = await requestMorphology(currentBatch);
-          for (const [word, analysis] of Object.entries(analyses)) morphCache.set(word, analysis);
+          rememberMorphAnalyses(Object.entries(analyses));
           currentBatch = [];
           morphFailureCount = 0;
           morphRetryDelay = 1000;
@@ -624,6 +628,37 @@
         request.onsuccess = () => resolve(request.result || null);
         request.onerror = () => reject(request.error);
       });
+    }
+    function rememberMorphAnalyses(entries) {
+      for (const [word, analysis] of entries) {
+        morphCache.set(word, analysis);
+        pendingMorphCache.set(word, analysis);
+      }
+      if (pendingMorphCache.size && morphCacheSaveTimer === undefined) {
+        morphCacheSaveTimer = setTimeout(() => void saveMorphCache(), 1000);
+      }
+    }
+    async function saveMorphCache() {
+      clearTimeout(morphCacheSaveTimer);
+      morphCacheSaveTimer = undefined;
+      if (!pendingMorphCache.size) return;
+      const updates = [...pendingMorphCache];
+      pendingMorphCache.clear();
+      try {
+        const db = await openDatabase();
+        const store = db.transaction("projects", "readwrite").objectStore("projects");
+        const request = store.get(MORPH_CACHE_KEY);
+        request.onsuccess = () => {
+          const cached = new Map(Array.isArray(request.result) ? request.result : []);
+          for (const [word, analysis] of updates) {
+            cached.delete(word);
+            cached.set(word, analysis);
+          }
+          store.put([...cached].slice(-MORPH_CACHE_LIMIT), MORPH_CACHE_KEY);
+        };
+      } catch {
+        // Keep the in-memory dictionary usable when browser storage is unavailable.
+      }
     }
     async function databasePut(key, value) {
       const db = await openDatabase();
@@ -1265,7 +1300,7 @@
             directMorphRequests.set(word, pending);
           }
           analysis = await pending;
-          if (analysis) morphCache.set(word, analysis);
+          if (analysis) rememberMorphAnalyses([[word, analysis]]);
         } catch (_) {
           analysis = null;
           morphQueued.add(word);
@@ -2392,6 +2427,7 @@
       }
     });
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden) void saveMorphCache();
       if (document.visibilityState === "hidden" && saveTimer !== null) void saveNow();
     });
 
@@ -2444,6 +2480,12 @@
     async function initialize() {
       let restored = false;
       try {
+        const cachedAnalyses = await databaseGet(MORPH_CACHE_KEY).catch(() => null);
+        if (Array.isArray(cachedAnalyses)) {
+          for (const [word, analysis] of cachedAnalyses) {
+            if (!morphCache.has(word)) morphCache.set(word, analysis);
+          }
+        }
         let saved = await databaseGet("current");
         if (saved && sessionExpired(saved.savedAt)) {
           await databaseDelete("current");
