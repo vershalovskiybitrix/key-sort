@@ -19,7 +19,7 @@
       },
       {
         name: "Яндекс Wordstat",
-        baseUrl: "https://wordstat.yandex.ru/?region=0&view=table&words=",
+        baseUrl: "https://wordstat.yandex.ru/?pageType=top-queries&query=",
         icon: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAA5SURBVDhPY/j3799/SvBQNUBMDIKB7KFkAJIm/AYgK8QljsSGGIBDEgXjUIPfACLYowYMvAH//gMAApFOzueoXSAAAAAASUVORK5CYII="
       }
     ];
