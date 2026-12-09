@@ -1403,8 +1403,9 @@
     const VIRTUAL_ROW_HEIGHT = 24;
     const VIRTUAL_OVERSCAN = 20;
     let lastRenderedClickable = null;
-    const SPECIAL_FILTER_VERSION = 6;
+    const SPECIAL_FILTER_VERSION = 7;
     const GEO_SHORT_NAMES = ["питер", "екат", "нск", "рк", "рб"];
+    const GEO_ADDED_TERMS = ["московской", "орск"];
     const SPECIAL_GROUPS = {
       geo: { name: "Гео", terms: [
         "абакан абиджан аджария актау алексеевка алмалык альметьевский амман амстердам",
@@ -1449,7 +1450,7 @@
         "чебоксары челябинск челябинский черемхово череповец черноголовка чирчик чистополь чита",
         "шадринский шатура шахрисабз шебекино шклов шумерля шуя щёлково экибастуз",
         "электроугли элиста югорский юрга якутский ярославль"
-      ].join(" ").replaceAll(" ", "\n") + "\n" + GEO_SHORT_NAMES.join("\n") },
+      ].join(" ").replaceAll(" ", "\n") + "\n" + [...GEO_SHORT_NAMES, ...GEO_ADDED_TERMS].join("\n") },
       conversion: { name: "Конверсионные", terms: "запись\nзаписаться\nзаписываться\nзаявка\nзаказ\nзаказать\nзаказывать\nпредзаказ\nпредзаказать\nбронь\nбронирование\nбронировать\nзабронировать\nкупить\nпокупать\nпокупка\nрегистрация\nзарегистрироваться" },
       money: { name: "Денежные", terms: "цена\nстоимость\nсколько стоит" }
     };
@@ -1463,7 +1464,8 @@
         if (group.filterVersion === 3 && !terms.includes("спб")) additions.push("спб");
         if (!terms.includes("петербургский")) additions.push("петербургский");
       }
-      additions.push(...GEO_SHORT_NAMES.filter(term => !terms.includes(term)));
+      if (group.filterVersion < 6) additions.push(...GEO_SHORT_NAMES.filter(term => !terms.includes(term)));
+      additions.push(...GEO_ADDED_TERMS.filter(term => !terms.includes(term)));
       return additions.length ? [group.terms.trimEnd(), ...additions].filter(Boolean).join("\n") : group.terms;
     }
 
