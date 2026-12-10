@@ -1835,10 +1835,7 @@
         lastRenderedClickable = null;
         recalculate();
       });
-      requestAnimationFrame(() => {
-        const nextRow = Math.min(row, Math.max(0, lastVisible.length - 1));
-        focusGroupCell(nextRow, column);
-      });
+      if (lastVisible.length) focusGroupCell(Math.min(row, lastVisible.length - 1), column);
     }
     function focusGroupCell(row, column) {
       let cell = clickableOutput.querySelector(`[data-group-row="${row}"][data-group-column="${column}"]`);
@@ -1856,6 +1853,8 @@
       const end = Math.min(lines.length, start + visibleCount);
       if (!force && lastRenderedClickable && lastRenderedClickable.start === start && lastRenderedClickable.end === end &&
           lines.length === lastRenderedClickable.lines.length && lines.every((row, i) => row === lastRenderedClickable.lines[i])) return;
+      const focusedCell = document.activeElement?.closest(".group-cell");
+      const focusedData = clickableOutput.contains(focusedCell) ? focusedCell.dataset : null;
       const grid = document.createElement("div");
       grid.className = "query-grid";
       if (frequencyMode.checked) grid.classList.add("with-frequency");
@@ -1922,6 +1921,8 @@
           button.className = "group-cell";
           button.dataset.groupRow = String(i);
           button.dataset.groupColumn = String(column);
+          button.dataset.queryId = sourceRow.id;
+          button.dataset.groupId = group.id;
           button.setAttribute("role", "checkbox");
           button.setAttribute("aria-checked", "false");
           button.setAttribute("aria-label", `${parsed.phrase}: ${group.name}`);
@@ -1978,6 +1979,13 @@
       clickableOutput.replaceChildren(grid);
       lastRenderedClickable = { lines: lines.slice(), start, end };
       clickableOutput.scrollTop = scrollTop;
+      if (focusedData) {
+        const row = lines.findIndex(item => item.id === focusedData.queryId);
+        const column = columns.findIndex(group => group.id === focusedData.groupId);
+        if (row >= start && row < end && column >= 0) {
+          grid.querySelector(`[data-group-row="${row}"][data-group-column="${column}"]`)?.focus({ preventScroll: true });
+        }
+      }
     }
     function recalculate() {
       if (queriesInput.value !== sourceCache.value) {
@@ -2223,7 +2231,7 @@
       if (virtualScrollFrame !== null) return;
       virtualScrollFrame = requestAnimationFrame(() => {
         virtualScrollFrame = null;
-        renderClickable(lastVisible, true);
+        renderClickable(lastVisible);
       });
     }, { passive: true });
     clickableOutput.addEventListener("click", e => {

@@ -38,6 +38,22 @@ function extractFunction(name) {
   throw new Error(`${name} is incomplete`);
 }
 
+const focusCalls = [];
+const toggleSortedRow = new Function("focusGroupCell", `
+  let lastVisible = [{ id: "second" }, { id: "first" }];
+  let assignments = {};
+  let lastRenderedClickable;
+  const manualGroups = () => [{ id: "group" }];
+  const performHistoryAction = change => change();
+  const recalculate = () => { lastVisible = lastVisible.filter(row => !assignments[row.id]); };
+  ${extractFunction("toggleGroup")}
+  return (row, column) => { toggleGroup(row, column); return assignments; };
+`)((row, column) => focusCalls.push([row, column]));
+assert.deepEqual(toggleSortedRow(0, 0), { second: "group" });
+assert.deepEqual(focusCalls, [[0, 0]]);
+assert.deepEqual(toggleSortedRow(0, 0), { second: "group", first: "group" });
+assert.deepEqual(focusCalls, [[0, 0]]);
+
 const createFilter = new Function(
   "frequencyMode",
   "queryTextFilter",
