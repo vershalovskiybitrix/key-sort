@@ -140,7 +140,7 @@
     .settings-project-actions .field-button { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
     .query-mode { display: inline-flex; align-items: center; gap: 8px; margin-top: 9px; cursor: pointer; }
     .query-mode input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-    .clickable-results { flex: 1 1 auto; width: 100%; height: 480px; min-height: 300px; overflow: auto; background: #fff; border: 1px solid #aaa; border-radius: 0; padding: 0; user-select: text; font: var(--type-data); }
+    .clickable-results { flex: 1 1 auto; width: 100%; height: 480px; min-height: 300px; overflow: auto; overflow-anchor: none; background: #fff; border: 1px solid #aaa; border-radius: 0; padding: 0; user-select: text; font: var(--type-data); }
     .clickable-word { cursor: pointer; border-radius: 0; }
     .clickable-word:hover { background: #ddd; color: #000; text-decoration: underline; }
     .clickable-results:focus { outline: 0; border-color: #000; box-shadow: none; }
@@ -191,11 +191,11 @@
     .documentation-content ul, .documentation-content ol { margin: 7px 0; padding-left: 24px; }
     .documentation-content li + li { margin-top: 5px; }
     .documentation-content code, .documentation-content kbd { border: 1px solid #aaa; padding: 1px 4px; background: transparent; }
-    .group-lists { margin: 16px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .group-lists { margin: 16px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; overflow-anchor: none; }
     .group-list { background: transparent; border: 1px solid #aaa; min-width: 0; }
     .lemma-frequency-block { grid-column: 1; grid-row: span 2; align-self: start; background: transparent; border: 1px solid #aaa; min-width: 0; }
     .lemma-frequency-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 55px; padding: 8px 10px; border-bottom: 1px solid #aaa; font: var(--type-section); }
-    .lemma-frequency-items { max-height: 1060px; overflow: auto; background: #fff; }
+    .lemma-frequency-items { height: 1060px; overflow: auto; background: #fff; }
     .lemma-frequency-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px; min-height: 26px; border-bottom: 1px solid #ddd; font: var(--type-data); }
     .lemma-frequency-row:last-child { border-bottom: 0; }
     .lemma-frequency-columns { position: sticky; top: 0; z-index: 2; min-height: 30px; background: #efefed; font: var(--type-section); }
@@ -206,7 +206,7 @@
     .lemma-frequency-count { padding: 5px 10px; border-left: 1px solid #ddd; text-align: right; font-variant-numeric: tabular-nums; }
     .lemma-frequency-empty { padding: 14px; color: #000; }
     .group-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 55px; padding: 8px 10px; border-bottom: 1px solid #aaa; font: var(--type-section); }
-    .group-list-items { max-height: 530px; overflow: auto; background: #fff; }
+    .group-list-items { height: 530px; overflow: auto; background: #fff; }
     .group-list-item { display: flex; align-items: center; gap: 10px; height: 26px; padding: 0 10px; border-bottom: 1px solid #ddd; overflow: hidden; font: var(--type-data); }
     .group-list-item:last-child { border-bottom: 0; }
     .group-list-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

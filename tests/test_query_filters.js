@@ -39,6 +39,20 @@ function extractFunction(name) {
 }
 
 const focusCalls = [];
+const cell = {
+  getBoundingClientRect: () => ({ top: 310, bottom: 334, left: 20, right: 44 }),
+  focus: options => focusCalls.push(options)
+};
+const viewport = {
+  scrollTop: 100,
+  scrollLeft: 0,
+  getBoundingClientRect: () => ({ top: 10, bottom: 330, left: 10, right: 300 }),
+  querySelector: selector => selector === ".query-row-header" ? { offsetHeight: 30 } : cell
+};
+new Function("clickableOutput", extractFunction("focusGroupCell") + "focusGroupCell(0, 0);")(viewport);
+assert.equal(viewport.scrollTop, 104);
+assert.deepEqual(focusCalls.pop(), { preventScroll: true });
+
 const toggleSortedRow = new Function("focusGroupCell", `
   let lastVisible = [{ id: "second" }, { id: "first" }];
   let assignments = {};

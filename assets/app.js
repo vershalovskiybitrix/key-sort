@@ -1785,6 +1785,8 @@
       const root = $("groupLists");
       const lemmaFrequencyItems = $("lemmaFrequencyItems");
       const lemmaFrequencyScrollTop = lemmaFrequencyItems.scrollTop;
+      const groupScrollPositions = new Map([...root.querySelectorAll(".group-list-items")]
+        .map(items => [items.dataset.groupId, items.scrollTop]));
       const groupedById = new Map(groups.map(group => [group.id, []]));
       for (const line of lines) {
         const groupId = assignedGroup(line);
@@ -1820,11 +1822,15 @@
         head.append(title, count, controls);
         const items = document.createElement("div");
         items.className = "group-list-items";
+        items.dataset.groupId = group.id;
         renderVirtualGroupItems(items, grouped);
         block.append(head, items);
         return block;
       }), $("groupAddSection"));
       lemmaFrequencyItems.scrollTop = lemmaFrequencyScrollTop;
+      for (const items of root.querySelectorAll(".group-list-items")) {
+        items.scrollTop = groupScrollPositions.get(items.dataset.groupId) || 0;
+      }
     }
     function toggleGroup(row, column) {
       const queryRow = lastVisible[row];
@@ -1844,7 +1850,15 @@
         renderClickable(lastVisible, true);
         cell = clickableOutput.querySelector(`[data-group-row="${row}"][data-group-column="${column}"]`);
       }
-      cell?.focus();
+      if (!cell) return;
+      const viewport = clickableOutput.getBoundingClientRect();
+      const bounds = cell.getBoundingClientRect();
+      const headerHeight = clickableOutput.querySelector(".query-row-header")?.offsetHeight || 0;
+      if (bounds.top < viewport.top + headerHeight) clickableOutput.scrollTop += bounds.top - viewport.top - headerHeight;
+      else if (bounds.bottom > viewport.bottom) clickableOutput.scrollTop += bounds.bottom - viewport.bottom;
+      if (bounds.left < viewport.left) clickableOutput.scrollLeft += bounds.left - viewport.left;
+      else if (bounds.right > viewport.right) clickableOutput.scrollLeft += bounds.right - viewport.right;
+      cell.focus({ preventScroll: true });
     }
     function renderClickable(lines, force = false) {
       const scrollTop = clickableOutput.scrollTop;
